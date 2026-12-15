@@ -89,8 +89,8 @@ def _get_print_lock(hass: HomeAssistant, entry_id: str) -> asyncio.Lock:
     return locks[entry_id]
 
 
-def _read_image(hass: HomeAssistant, relative_path: str) -> bytes:
-    """Read only from /config/www to avoid arbitrary filesystem access."""
+def _read_www(hass: HomeAssistant, relative_path: str) -> bytes:
+    """Read an image or font, only from /config/www to avoid arbitrary filesystem access."""
     root = Path(hass.config.path("www")).resolve()
     requested = Path(relative_path)
     if requested.is_absolute():
@@ -99,6 +99,39 @@ def _read_image(hass: HomeAssistant, relative_path: str) -> bytes:
     if image_path != root and root not in image_path.parents:
         raise ValueError("image_path must stay inside /config/www")
     return image_path.read_bytes()
+
+
+async def _read_asset(hass: HomeAssistant, path: str, key: str) -> bytes:
+    """A file from /config/www, or a clear error for the person calling the action."""
+    try:
+        return await hass.async_add_executor_job(_read_www, hass, path)
+    except (OSError, ValueError) as err:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key=key,
+            translation_placeholders={"error": str(err)},
+        ) from err
+
+
+async def _prepare_blocks(hass: HomeAssistant, blocks: list[dict]) -> list[dict]:
+    """Check each content block and load the images and fonts it names."""
+    prepared = []
+    for index, source in enumerate(blocks, start=1):
+        block = dict(source)
+        if block["type"] == "text":
+            if not block.get("text", "").strip():
+                raise ServiceValidationError(f"Brother text block {index} needs non-empty text.")
+            block["text"] = block["text"].strip()
+            font_path = block.get("font_path", "").strip()
+            if font_path:
+                block["font_data"] = await _read_asset(hass, font_path, "invalid_asset_path")
+        elif block["type"] == "image":
+            path = block.get("image_path", "").strip()
+            if not path:
+                raise ServiceValidationError(f"Brother image block {index} needs image_path.")
+            block["image_data"] = await _read_asset(hass, path, "invalid_asset_path")
+        prepared.append(block)
+    return prepared
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
@@ -119,56 +152,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             raise ServiceValidationError("Provide at least one Brother content block.")
 
         try:
-            image_data = None
-            if image_path:
-                try:
-                    image_data = await hass.async_add_executor_job(_read_image, hass, image_path)
-                except (OSError, ValueError) as err:
-                    raise ServiceValidationError(
-                        translation_domain=DOMAIN,
-                        translation_key="invalid_image_path",
-                        translation_placeholders={"error": str(err)},
-                    ) from err
-            prepared_blocks = None
-            if blocks is not None:
-                prepared_blocks = []
-                for index, source in enumerate(blocks, start=1):
-                    block = dict(source)
-                    if block["type"] == "text":
-                        if not block.get("text", "").strip():
-                            raise ServiceValidationError(
-                                f"Brother text block {index} needs non-empty text."
-                            )
-                        block["text"] = block["text"].strip()
-                        font_path = block.get("font_path", "").strip()
-                        if font_path:
-                            try:
-                                block["font_data"] = await hass.async_add_executor_job(
-                                    _read_image, hass, font_path
-                                )
-                            except (OSError, ValueError) as err:
-                                raise ServiceValidationError(
-                                    translation_domain=DOMAIN,
-                                    translation_key="invalid_asset_path",
-                                    translation_placeholders={"error": str(err)},
-                                ) from err
-                    elif block["type"] == "image":
-                        path = block.get("image_path", "").strip()
-                        if not path:
-                            raise ServiceValidationError(
-                                f"Brother image block {index} needs image_path."
-                            )
-                        try:
-                            block["image_data"] = await hass.async_add_executor_job(
-                                _read_image, hass, path
-                            )
-                        except (OSError, ValueError) as err:
-                            raise ServiceValidationError(
-                                translation_domain=DOMAIN,
-                                translation_key="invalid_asset_path",
-                                translation_placeholders={"error": str(err)},
-                            ) from err
-                    prepared_blocks.append(block)
+            image_data = await _read_asset(hass, image_path, "invalid_image_path") if image_path else None
+            prepared_blocks = await _prepare_blocks(hass, blocks) if blocks is not None else None
             model = entry.data[CONF_PRINTER_MODEL]
             tape_width = str(call.data.get(CONF_TAPE_WIDTH_MM, entry.data[CONF_TAPE_WIDTH_MM]))
             label_size = str(call.data.get(CONF_LABEL_SIZE, entry.data[CONF_LABEL_SIZE]))
@@ -214,4 +199,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: config_entries.ConfigEnt
 
 async def async_unload_entry(hass: HomeAssistant, entry: config_entries.ConfigEntry) -> bool:
     """Unload one printer entry."""
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if unloaded := await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
+        hass.data.get(DOMAIN, {}).get("print_locks", {}).pop(entry.entry_id, None)
+    return unloaded
