@@ -14,8 +14,8 @@ CAN_CONNECT = "custom_components.brother_label_printer.binary_sensor._can_connec
 
 async def test_online_follows_the_printer(hass):
     entry = MockConfigEntry(
-        domain=DOMAIN, unique_id="192.168.0.40:9100", title="Printer",
-        data={"name": "Printer", "host": "192.168.0.40", "port": 9100,
+        domain=DOMAIN, unique_id="192.0.2.40:9100", title="Printer",
+        data={"name": "Printer", "host": "192.0.2.40", "port": 9100,
               "printer_model": "QL-710W", "label_size": "62", "tape_width_mm": "12"},
     )
     entry.add_to_hass(hass)
