@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 
 import voluptuous as vol
-
 from homeassistant import config_entries
 from homeassistant.const import CONF_HOST, CONF_NAME, CONF_PORT
 from homeassistant.helpers.selector import (
@@ -24,10 +23,10 @@ except ImportError:  # Home Assistant before the 2026.1 service-info move.
     from homeassistant.components.zeroconf import ZeroconfServiceInfo
 
 from .const import (
-    CONF_ZEROCONF_NAME,
     CONF_LABEL_SIZE,
     CONF_PRINTER_MODEL,
     CONF_TAPE_WIDTH_MM,
+    CONF_ZEROCONF_NAME,
     DEFAULT_PORT,
     DEFAULT_PT_TAPE_MM,
     DEFAULT_QL_MEDIA,
@@ -45,7 +44,7 @@ async def _can_connect(host: str, port: int) -> bool:
         writer.close()
         await writer.wait_closed()
         return True
-    except (OSError, asyncio.TimeoutError):
+    except (TimeoutError, OSError):
         return False
 
 
@@ -80,7 +79,7 @@ class BrotherLabelPrinterConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             return moved
         await self.async_set_unique_id(f"{host.lower()}:{port}")
         self._abort_if_unique_id_configured()
-        name = f"{model} at {host}"
+        name = model
         self.context["title_placeholders"] = {"name": name}
         self._discovered_data = {
             CONF_NAME: name,
@@ -137,7 +136,7 @@ class BrotherLabelPrinterConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 self._abort_if_unique_id_configured()
                 name = user_input[CONF_NAME].strip()
                 return self.async_create_entry(
-                    title=name or f"{user_input[CONF_PRINTER_MODEL]} at {host}",
+                    title=name or user_input[CONF_PRINTER_MODEL],
                     data={
                         CONF_NAME: name,
                         CONF_HOST: host,

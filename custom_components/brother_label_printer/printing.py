@@ -6,16 +6,15 @@ import io
 import logging
 import socket
 
-from PIL import Image, ImageDraw, ImageFont, ImageOps
+import ptouch
+from brother_ql.backends.helpers import send
 from brother_ql.conversion import convert
 from brother_ql.devicedependent import label_type_specs
 from brother_ql.raster import BrotherQLRaster
-from brother_ql.backends.helpers import send
-import ptouch
-from ptouch import ConnectionNetwork, Label, PTE550W
+from PIL import Image, ImageDraw, ImageFont, ImageOps
+from ptouch import PTE550W, ConnectionNetwork, Label
 
 from .const import PT_MODEL, QL_MODEL
-
 
 PT_TAPE_TYPES = {
     "3.5": ptouch.Tape3_5mm,
