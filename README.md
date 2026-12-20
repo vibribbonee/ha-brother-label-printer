@@ -2,35 +2,36 @@
 
 # Brother Network Label Printer
 
-Print labels from Home Assistant dashboards and automations. Use it for pantry labels, storage bins, and reminders.
+Prints labels from Home Assistant on a Brother network label printer: today's date for leftovers, pantry jars, storage bins.
 
 [![Add to Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=vibribbonee&repository=ha-brother-label-printer&category=integration)
 
-## Features
+<img src="docs/labels.jpg" alt="A 62 mm QL label and a 12 mm P-touch tape" width="640">
 
-- **Print from Home Assistant.** Send text, images, or mixed layouts from actions and automations.
-- **Fit the label.** Choose alignment, text size, copies, and the loaded tape width or label size.
-- **Connect over the local network.** Supports the Brother PT-E550W (P-touch tape) and QL-710W (DK label rolls).
+## Printers
 
-## Install
+- **QL-710W**, with DK label rolls.
+- **PT-E550W**, with P-touch tape.
 
-Install from Marketplace using the button above, then restart Home Assistant. Then go to **Settings → Devices & services → Add integration → Brother Network Label Printer**. Choose your printer model and enter its address.
+## Setup
 
-## Print a label
+1. Install with the button above and restart Home Assistant.
+2. **Settings → Devices & services → Add integration → Brother Network Label Printer.** Pick the model and enter its IP address.
 
-In Home Assistant, open **Developer Tools → Actions**, select **Brother Network Label Printer: Print label**, and choose your printer. The action can also run in an automation.
+An **Online** sensor shows whether the printer can be reached, and the printer is found again if its IP address changes.
+
+## Print
 
 ```yaml
 action: brother_label_printer.print_label
 data:
-  config_entry_id: YOUR_PRINTER_CONFIG_ENTRY_ID
-  text: Pantry
+  text: "Pea soup\n{{ now().strftime('%d %b').upper() }}"
+  text_size: large
+  alignment: center
 ```
 
-[Label printing options](custom_components/brother_label_printer/services.yaml)
+Text, images and mixed blocks, copies, and the loaded tape or label size are in **Developer Tools → Actions**. With more than one printer, add `config_entry_id`.
 
-## Contributing
+## License
 
-Pull requests are welcome. Describe the change and how you tested it.
-
-[MIT license](LICENSE). OpenAI Codex assisted with development, testing, and documentation.
+[MIT](LICENSE)

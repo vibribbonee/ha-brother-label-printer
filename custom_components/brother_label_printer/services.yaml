@@ -1,7 +1,7 @@
 print_label:
   fields:
     config_entry_id:
-      required: true
+      required: false
       selector:
         config_entry:
           integration: brother_label_printer

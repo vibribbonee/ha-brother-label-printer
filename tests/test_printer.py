@@ -66,3 +66,10 @@ async def test_reconfigure_changes_address_and_default_media(hass, entry):
     assert entry.data["label_size"] == "29x90"
     assert entry.data["printer_model"] == "QL-710W"
     assert entry.unique_id == "192.0.2.31:9100"
+
+
+async def test_with_one_printer_choosing_it_is_optional(hass, entry):
+    with patch.object(
+        printing, "_ensure_reachable", side_effect=ConnectionError("not reachable"),
+    ), pytest.raises(HomeAssistantError, match="not reachable"):
+        await hass.services.async_call(DOMAIN, "print_label", {"text": "Milk"}, blocking=True)

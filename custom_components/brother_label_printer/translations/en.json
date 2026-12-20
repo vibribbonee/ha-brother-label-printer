@@ -54,7 +54,8 @@
       "description": "Print text, an image, or a composed sequence of content blocks on a configured Brother QL or P-touch printer.",
       "fields": {
         "config_entry_id": {
-          "name": "Brother printer"
+          "name": "Printer",
+          "description": "Leave empty if you have one printer."
         },
         "text": {
           "name": "Text",
