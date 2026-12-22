@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import errno
 import re
 from pathlib import Path
 
@@ -191,7 +192,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         except ServiceValidationError:
             raise
         except Exception as err:
-            raise HomeAssistantError(f"Could not print to {entry.title}: {err}") from err
+            raise HomeAssistantError(f"Could not print to {entry.title}: {_why(err)}") from err
 
     hass.services.async_register(
         DOMAIN,
@@ -223,3 +224,17 @@ async def async_unload_entry(hass: HomeAssistant, entry: config_entries.ConfigEn
     if unloaded := await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
         hass.data.get(DOMAIN, {}).get("print_locks", {}).pop(entry.entry_id, None)
     return unloaded
+
+
+_UNREACHABLE = {errno.ENETUNREACH, errno.EHOSTUNREACH, errno.EHOSTDOWN, errno.ENETDOWN}
+
+
+def _why(err: Exception) -> str:
+    """Why a print failed, in words: socket errors mean little to most people."""
+    if isinstance(err, TimeoutError):
+        return "it didn't answer. Is it on?"
+    if isinstance(err, ConnectionRefusedError):
+        return "it refused the connection. Check the port."
+    if isinstance(err, OSError) and err.errno in _UNREACHABLE:
+        return "it can't be reached. Is it on and connected?"
+    return str(err) or type(err).__name__
