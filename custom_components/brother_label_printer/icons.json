@@ -1,0 +1,7 @@
+{
+  "services": {
+    "print_label": {
+      "service": "mdi:label-outline"
+    }
+  }
+}
